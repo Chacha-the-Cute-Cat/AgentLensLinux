@@ -1,0 +1,15 @@
+# Optional external rotation. agentlensd rotates events.jsonl, alerts.jsonl,
+# and agentlensd.log in-process by default (64 MiB x 10 gzip backups), so this
+# file is not required with the default configuration. Install it only if you
+# intentionally use external rotation instead of the built-in rotation.
+#
+/var/log/agentlens/events.jsonl /var/log/agentlens/alerts.jsonl /var/log/agentlens/agentlensd.log {
+    daily
+    rotate 14
+    maxsize 64M
+    compress
+    delaycompress
+    missingok
+    notifempty
+    create 0600 root root
+}

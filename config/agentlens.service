@@ -1,0 +1,25 @@
+[Unit]
+Description=AgentLensLinux Host Monitoring Service
+After=local-fs.target systemd-modules-load.service
+Wants=systemd-modules-load.service
+
+[Service]
+Type=simple
+ExecStart=/usr/sbin/agentlensd --output /var/log/agentlens/events.jsonl --alerts /var/log/agentlens/alerts.jsonl --log /var/log/agentlens/agentlensd.log --rules /etc/agentlens/rules.yaml --file-event-limit 500 --queue-capacity 8192 --agent-socket /run/agentlens/agent.sock
+# Optional: append --journald to mirror normalized events/alerts into systemd-journald.
+Restart=on-failure
+RestartSec=2s
+LimitNOFILE=65536
+NoNewPrivileges=true
+ProtectSystem=full
+ProtectHome=read-only
+PrivateTmp=true
+StandardError=journal
+LogsDirectory=agentlens
+LogsDirectoryMode=0750
+RuntimeDirectory=agentlens
+RuntimeDirectoryMode=0770
+UMask=0077
+
+[Install]
+WantedBy=multi-user.target

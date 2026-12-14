@@ -1,0 +1,11 @@
+service/target/
+
+driver/*.o
+driver/*.ko
+driver/*.mod
+driver/*.mod.c
+driver/*.cmd
+driver/Module.symvers
+driver/modules.order
+driver/.tmp_versions/
+driver/.cache.mk

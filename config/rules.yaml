@@ -1,0 +1,205 @@
+# AgentLensLinux rule set.
+#
+# This file follows a generic Linux host-security rule format:
+#   - id/name/description/enabled/severity/version/window
+#   - match (single event) or sequence (ordered events within window)
+#   - where: field operators; multiple fields are ANDed, multiple operators
+#     under one field are ORed.
+# Supported operators: equals, prefix, suffix, contains, in, not_in,
+# exists, gt, gte, lt, lte. Wildcards are not supported.
+# Supported actions: alert, log, tag (tag: { name: ... }).
+#
+# Linux paths are matched case-sensitively. Remote/local IP fields support
+# IPv4 and IPv6 CIDR blocks with in/not_in.
+#
+# Supported event names:
+#   process.create, thread.create, process.exec, process.exit, thread.exit,
+#   file.open, file.create, file.read, file.write, file.rename, file.delete,
+#   file.chmod, file.chown, file.mount,
+#   image.elf_exec, image.mprotect_exec, image.memfd, image.module_load,
+#   net.connect, net.flow_state, net.flow_established, net.flow_closed,
+#   net.bind, net.accept, net.udp, net.dns_query,
+#   credential.change, system.ptrace.
+#
+# Common fields:
+#   process.pid/tgid/tid/ppid/uid/gid/start_time/comm/exe/argv,
+#   agent_session_id/correlation_id/conversation_id/tool_call_id,
+#   path/file.path, old_path, new_path, name, mode, uid, gid, inode, dev,
+#   flags, length, bytes, mount_type, dns_name,
+#   remote.ip, remote_port, local.ip, local_port, protocol, family, state,
+#   target_pid, request, old_uid, new_uid, old_gid, new_gid,
+#   old_caps, new_caps.
+version: 1
+
+rules:
+  - id: temporary_directory_exec
+    name: Temporary-directory execution
+    description: Process executed an image from a temporary directory
+    enabled: true
+    severity: high
+    version: 1
+    match:
+      event: process.exec
+      where:
+        exe.prefix:
+          - /tmp/
+          - /var/tmp/
+          - /dev/shm/
+    actions:
+      - alert
+      - tag:
+          name: temporary_execution
+
+  - id: web_server_shell_spawn
+    name: Web server spawns a shell
+    description: A web server process executed a shell
+    enabled: true
+    severity: critical
+    version: 1
+    window: 30s
+    sequence:
+      - event: process.exec
+        where:
+          exe.prefix:
+            - /usr/sbin/nginx
+            - /usr/sbin/apache2
+            - /usr/sbin/httpd
+            - /usr/bin/caddy
+      - event: process.exec
+        where:
+          exe.prefix:
+            - /bin/sh
+            - /bin/bash
+            - /usr/bin/dash
+            - /bin/zsh
+            - /usr/bin/fish
+    actions:
+      - alert
+      - tag:
+          name: suspicious_webserver_chain
+
+  - id: persistence_configuration_write
+    name: Persistence configuration write
+    description: A process wrote to a persistence-related path
+    enabled: true
+    severity: high
+    version: 1
+    match:
+      event: file.write
+      where:
+        path:
+          prefix:
+            - /etc/cron.
+            - /etc/cron.d/
+            - /etc/systemd/system/
+          suffix:
+            - /.ssh/authorized_keys
+          equals:
+            - /etc/ld.so.preload
+    actions:
+      - alert
+      - tag:
+          name: persistence_write
+
+  - id: executable_memory_mapping
+    name: Executable memory mapping
+    description: A file-backed mapping was granted executable permission
+    enabled: true
+    severity: high
+    version: 1
+    match:
+      event: image.mprotect_exec
+    actions:
+      - alert
+      - tag:
+          name: executable_memory_mapping
+
+  - id: unexpected_outbound_connection
+    name: Unexpected web-worker outbound connection
+    description: A web server process connected to a public address
+    enabled: true
+    severity: medium
+    version: 1
+    match:
+      event: net.connect
+      where:
+        exe.prefix:
+          - /usr/sbin/nginx
+          - /usr/sbin/apache2
+          - /usr/sbin/httpd
+          - /usr/bin/caddy
+        remote.ip.not_in:
+          - 127.0.0.0/8
+          - 10.0.0.0/8
+          - 172.16.0.0/12
+          - 192.168.0.0/16
+          - ::1/128
+          - fc00::/7
+          - fe80::/10
+    actions:
+      - alert
+      - tag:
+          name: unexpected_outbound
+  - id: memfd_exec_chain
+    name: Memfd execution chain
+    description: A memfd was followed by process execution
+    enabled: true
+    severity: high
+    version: 1
+    window: 30s
+    sequence:
+      - event: image.memfd
+      - event: process.exec
+    actions:
+      - alert
+      - tag:
+          name: memfd_exec
+
+  - id: credential_escalation_to_root
+    name: Credential escalation to root
+    description: A non-root process changed its credentials to UID 0
+    enabled: true
+    severity: critical
+    version: 1
+    match:
+      event: credential.change
+      where:
+        old_uid.not_in:
+          - 0
+        new_uid.equals:
+          - 0
+    actions:
+      - alert
+      - tag:
+          name: credential_escalation
+
+  - id: ptrace_injection
+    name: Process injection via ptrace
+    description: A process attached to or seized another process with ptrace
+    enabled: true
+    severity: high
+    version: 1
+    match:
+      event: system.ptrace
+      where:
+        target_pid.gt: 0
+        request.in:
+          - 16
+          - 16902
+    actions:
+      - alert
+      - tag:
+          name: ptrace_injection
+
+  - id: kernel_module_load
+    name: Kernel module load
+    description: A process loaded a kernel module
+    enabled: true
+    severity: high
+    version: 1
+    match:
+      event: image.module_load
+    actions:
+      - alert
+      - tag:
+          name: kernel_module_load
