@@ -1,0 +1,2339 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="AgentLensLinux host monitoring system technical design">
+  <title>AgentLensLinux Host Monitoring System Design</title>
+  <style>
+    :root {
+      color-scheme: light;
+      --text: #24292f;
+      --muted: #57606a;
+      --border: #d0d7de;
+      --surface: #ffffff;
+      --muted-surface: #f6f8fa;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html {
+      scroll-behavior: smooth;
+    }
+
+    body {
+      margin: 0;
+      color: var(--text);
+      background: var(--surface);
+      font: 16px/1.6 -apple-system, BlinkMacSystemFont, "Segoe UI", Helvetica, Arial, sans-serif;
+    }
+
+    .page {
+      width: min(1040px, calc(100% - 40px));
+      margin: 40px auto 72px;
+    }
+
+    header {
+      padding-bottom: 22px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h1,
+    h2,
+    h3,
+    h4 {
+      color: var(--text);
+      font-weight: 600;
+      line-height: 1.25;
+    }
+
+    h1 {
+      margin: 0 0 12px;
+      font-size: 32px;
+    }
+
+    h2 {
+      margin: 42px 0 14px;
+      padding-bottom: 8px;
+      font-size: 24px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    h3 {
+      margin: 28px 0 10px;
+      font-size: 19px;
+    }
+
+    h4 {
+      margin: 22px 0 8px;
+      font-size: 16px;
+    }
+
+    p,
+    ul,
+    ol,
+    table,
+    pre,
+    blockquote {
+      margin-top: 10px;
+      margin-bottom: 16px;
+    }
+
+    ul,
+    ol {
+      padding-left: 26px;
+    }
+
+    li {
+      margin: 4px 0;
+    }
+
+    a {
+      color: var(--text);
+      text-decoration: underline;
+      text-underline-offset: 2px;
+    }
+
+    .meta {
+      color: var(--muted);
+      font-size: 14px;
+    }
+
+    .toc {
+      margin: 24px 0 30px;
+      padding: 16px 20px;
+      background: var(--muted-surface);
+      border: 1px solid var(--border);
+    }
+
+    .toc p {
+      margin: 0 0 8px;
+      color: var(--text);
+      font-weight: 600;
+    }
+
+    .toc ol {
+      margin: 0;
+      columns: 2;
+      column-gap: 36px;
+      font-size: 14px;
+    }
+
+    .toc li {
+      break-inside: avoid;
+    }
+
+    code,
+    pre {
+      font-family: ui-monospace, SFMono-Regular, "SF Mono", Consolas, "Liberation Mono", monospace;
+    }
+
+    code {
+      padding: 0.1em 0.3em;
+      color: var(--text);
+      background: var(--muted-surface);
+      border-radius: 4px;
+      font-size: 0.9em;
+    }
+
+    pre {
+      overflow-x: auto;
+      padding: 14px 16px;
+      color: var(--text);
+      background: var(--muted-surface);
+      border: 1px solid var(--border);
+      border-radius: 4px;
+      font-size: 13px;
+      line-height: 1.5;
+      white-space: pre;
+    }
+
+    pre code {
+      padding: 0;
+      background: transparent;
+      font-size: inherit;
+    }
+
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 14px;
+    }
+
+    th,
+    td {
+      padding: 8px 10px;
+      border: 1px solid var(--border);
+      text-align: left;
+      vertical-align: top;
+    }
+
+    th {
+      color: var(--text);
+      background: var(--muted-surface);
+      font-weight: 600;
+    }
+
+    td {
+      color: var(--text);
+    }
+
+    blockquote {
+      margin-left: 0;
+      padding: 0 14px;
+      color: var(--muted);
+      border-left: 4px solid var(--border);
+    }
+
+    .muted {
+      color: var(--muted);
+    }
+
+    .small {
+      font-size: 13px;
+    }
+
+    .section-note {
+      color: var(--muted);
+    }
+
+    .back-to-top {
+      margin-top: 18px;
+      color: var(--muted);
+      font-size: 13px;
+    }
+
+    footer {
+      margin-top: 48px;
+      padding-top: 16px;
+      color: var(--muted);
+      border-top: 1px solid var(--border);
+      font-size: 13px;
+    }
+
+    @media (max-width: 760px) {
+      .page {
+        width: min(100% - 24px, 1040px);
+        margin-top: 24px;
+      }
+
+      h1 {
+        font-size: 28px;
+      }
+
+      .toc ol {
+        columns: 1;
+      }
+
+      table {
+        display: block;
+        overflow-x: auto;
+        white-space: nowrap;
+      }
+    }
+
+    @media print {
+      .page {
+        width: 100%;
+        margin: 0;
+      }
+
+      .toc {
+        display: none;
+      }
+
+      h2 {
+        break-after: avoid;
+      }
+
+      pre,
+      table,
+      blockquote {
+        break-inside: avoid;
+      }
+
+      a {
+        color: #000000;
+        text-decoration: none;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="page">
+    <header id="top">
+      <h1>AgentLensLinux Host Monitoring System Design</h1>
+      <p class="meta">
+        Technical design document<br>
+        Version 1.0<br>
+        Target platform: Ubuntu 22.04 LTS, x86_64<br>
+        Event source: Linux Kprobe and Kretprobe<br>
+        Document date: December 14, 2026
+      </p>
+    </header>
+
+    <nav class="toc" aria-label="Table of contents">
+      <p>Contents</p>
+      <ol>
+        <li><a href="#overview">Overview</a></li>
+        <li><a href="#scope">Scope and non-goals</a></li>
+        <li><a href="#decisions">Key design decisions</a></li>
+        <li><a href="#feature-mapping">AgentLens feature mapping</a></li>
+        <li><a href="#architecture">System architecture</a></li>
+        <li><a href="#driver">Kernel driver design</a></li>
+        <li><a href="#probes">Kprobe matrix</a></li>
+        <li><a href="#event-pipeline">Event pipeline</a></li>
+        <li><a href="#uapi">Driver UAPI</a></li>
+        <li><a href="#service">User-space service</a></li>
+        <li><a href="#context">Context and correlation</a></li>
+        <li><a href="#rules">Rule engine</a></li>
+        <li><a href="#logging">Logging</a></li>
+        <li><a href="#flows">End-to-end flows</a></li>
+        <li><a href="#repository">Repository layout</a></li>
+        <li><a href="#build">Build and deployment</a></li>
+        <li><a href="#security">Security model</a></li>
+        <li><a href="#testing">Testing and acceptance</a></li>
+        <li><a href="#roadmap">Implementation roadmap</a></li>
+        <li><a href="#risks">Risks and decisions</a></li>
+      </ol>
+    </nav>
+
+    <main>
+      <section id="overview">
+        <h2>1. Overview</h2>
+        <p>
+          AgentLensLinux is a Linux host monitoring system for recording and correlating
+          process, thread, file system, image loading, network, credential, and kernel module
+          activity. Its security semantics are based on AgentLens for Windows, while its
+          implementation is based on Linux Kprobe and Kretprobe facilities.
+        </p>
+        <p>
+          Background: this design is informed by prior work in AgentLens for Windows and
+          Elkeid. The architecture and implementation plan in this document are an independent
+          synthesis for AgentLensLinux.
+        </p>
+        <p>
+          The proposed design uses a two-stage pipeline. The Kprobe fast path captures scalar
+          facts, object references, and a preallocated event slot. A bounded Workqueue layer
+          performs operations that may block or require larger buffers, such as path
+          resolution, user argument copying, hashing, and DNS parsing. Completed binary
+          records are written to per-CPU rings and consumed by a single privileged user-space
+          service through <code>poll()</code> and <code>read()</code>.
+        </p>
+
+        <h3>Primary capabilities</h3>
+        <ul>
+          <li>Process creation, execution, and termination</li>
+          <li>Thread creation and termination</li>
+          <li>File open, create, read, write, rename, delete, permission change, and mount activity</li>
+          <li>ELF execution, dynamic loading, executable memory mapping, memfd creation, and module loading</li>
+          <li>TCP and UDP connection, bind, accept, flow state, and DNS activity</li>
+          <li>Credential changes, ptrace, and process memory access</li>
+          <li>Process lineage, agent session, conversation, and tool-call correlation</li>
+          <li>Rule evaluation, alert generation, and structured event logging</li>
+        </ul>
+
+        <blockquote>
+          Kprobe is an observation mechanism. It is not a stable policy-enforcement boundary.
+          The first release should provide observation, correlation, and alerting. A future
+          enforcement layer should use a separate design, such as LSM or eBPF, rather than
+          ordinary Kprobe pre-handlers.
+        </blockquote>
+      </section>
+
+      <section id="scope">
+        <h2>2. Scope and Non-goals</h2>
+
+        <h3>Initial release scope</h3>
+        <ul>
+          <li>Ubuntu 22.04 LTS on x86_64</li>
+          <li>Linux kernel 5.15 and later kernel variants that are explicitly tested</li>
+          <li>One kernel module, one privileged service, one CLI, and one shared UAPI crate</li>
+          <li>Kprobe and Kretprobe as the only security event sources</li>
+          <li>Structured binary event transport between kernel and user space</li>
+          <li>Local JSON Lines output, alerts, and service diagnostics</li>
+          <li>Bounded queues, loss accounting, hook health, and rule hot reload</li>
+        </ul>
+
+        <h3>Non-goals for the first release</h3>
+        <ul>
+          <li>Denying or modifying system calls through ordinary Kprobe handlers</li>
+          <li>Full content capture of file reads and writes</li>
+          <li>A direct equivalent of the Windows Registry</li>
+          <li>Multi-node management or remote policy distribution</li>
+          <li>32-bit user-space support</li>
+          <li>Architectures other than x86_64</li>
+        </ul>
+
+        <h3>Definition of "all Kprobe"</h3>
+        <p>
+          All security events are generated by functions registered through
+          <code>register_kprobe()</code> or <code>register_kretprobe()</code>. Workqueues,
+          ring buffers, character devices, waitqueues, <code>/proc</code> enrichment, and
+          logging are supporting infrastructure and are not alternate event sources.
+        </p>
+      </section>
+
+      <section id="decisions">
+        <h2>3. Key Design Decisions</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Decision</th>
+              <th>Selection</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Event source</td>
+              <td>Kprobe and Kretprobe only</td>
+              <td>Matches the project requirement and avoids dependence on tracepoints or notifiers.</td>
+            </tr>
+            <tr>
+              <td>Hot-path work</td>
+              <td>Capture scalar data and references only</td>
+              <td>Reduces latency, sleep risk, allocation risk, and lock contention.</td>
+            </tr>
+            <tr>
+              <td>Path resolution</td>
+              <td>Deferred Workqueue with <code>d_path()</code></td>
+              <td>Full path construction is not safe or predictable in every probe context.</td>
+            </tr>
+            <tr>
+              <td>Kernel output format</td>
+              <td>Fixed binary records with TLV payloads</td>
+              <td>Kernel code should not format JSON or localized text.</td>
+            </tr>
+            <tr>
+              <td>Kernel-to-user transport</td>
+              <td><code>/dev/agentlens</code> with <code>ioctl</code>, <code>poll</code>, and <code>read</code></td>
+              <td>Provides blocking event delivery and a separate control path.</td>
+            </tr>
+            <tr>
+              <td>Reader model</td>
+              <td>One exclusive event consumer</td>
+              <td>Prevents multiple readers from competing for the same ring tail.</td>
+            </tr>
+            <tr>
+              <td>Rule placement</td>
+              <td>Kernel fast filter plus user-space stateful engine</td>
+              <td>Simple filters reduce traffic; complex correlation remains in user space.</td>
+            </tr>
+            <tr>
+              <td>Enforcement</td>
+              <td>Not included in the first release</td>
+              <td>Kprobe is reliable for observation but not for general syscall denial.</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="feature-mapping">
+        <h2>4. AgentLens Feature Mapping</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>AgentLens Windows capability</th>
+              <th>Linux implementation</th>
+              <th>Event types</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Process create and exit</td>
+              <td><code>wake_up_new_task</code>, <code>do_exit</code></td>
+              <td><code>process.create</code>, <code>process.exit</code></td>
+              <td>User space derives final process exit from thread state.</td>
+            </tr>
+            <tr>
+              <td>Thread create and exit</td>
+              <td>Same probes, with process/thread classification</td>
+              <td><code>thread.create</code>, <code>thread.exit</code></td>
+              <td>A task whose PID differs from its TGID is a thread.</td>
+            </tr>
+            <tr>
+              <td>Image load</td>
+              <td><code>load_elf_binary</code>, <code>load_elf_interp</code>, <code>mmap_region</code></td>
+              <td><code>image.exec</code>, <code>image.library_load</code></td>
+              <td>Hashing and package/signature lookup occur in user space.</td>
+            </tr>
+            <tr>
+              <td>File operations</td>
+              <td>VFS probes and selected security-function probes</td>
+              <td><code>file.open</code>, <code>file.write</code>, and related events</td>
+              <td>Use resolved kernel path objects and stable file metadata.</td>
+            </tr>
+            <tr>
+              <td>Registry operations</td>
+              <td>No direct equivalent</td>
+              <td><code>file.*</code>, <code>system.config_change</code></td>
+              <td>Use file and configuration rules for /etc, systemd, sysctl, and similar targets.</td>
+            </tr>
+            <tr>
+              <td>Object handle operations</td>
+              <td>fd operations, ptrace, memfd, process memory APIs</td>
+              <td><code>object.fd</code>, <code>system.ptrace</code>, <code>image.memfd</code></td>
+              <td>Implement only the security-relevant subset in the first release.</td>
+            </tr>
+            <tr>
+              <td>Network connect and flow</td>
+              <td>TCP/UDP protocol functions and socket state</td>
+              <td><code>net.connect</code>, <code>net.flow_established</code>, <code>net.flow_closed</code></td>
+              <td>Correlate by network namespace and socket tuple.</td>
+            </tr>
+            <tr>
+              <td>Correlation IDs and AgentSessionId</td>
+              <td>Kernel sequence plus user-space process lineage</td>
+              <td>Common fields on every event</td>
+              <td>PID alone is never a stable process identity.</td>
+            </tr>
+            <tr>
+              <td>Policy and control</td>
+              <td>Kernel fast filter plus user-space rule engine</td>
+              <td>Rules and alerts</td>
+              <td>Initial actions are log, alert, and tag, not deny.</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="architecture">
+        <h2>5. System Architecture</h2>
+
+        <pre><code>Kprobe and Kretprobe handlers
+        |
+        +-- scalar events ------------------------+
+        |                                         |
+        +-- object references                     |
+              |                                   |
+              +-- bounded Workqueue enrichment ---+
+                                                  |
+                                            per-CPU rings
+                                                  |
+                                           /dev/agentlens
+                                             poll/read
+                                                  |
+                                              agentlensd
+                                                  |
+                           normalize -> correlate -> rules
+                                                  |
+                           +----------------------+-------------------+
+                           |                      |                   |
+                     events.jsonl           alerts.jsonl       diagnostics
+</code></pre>
+
+        <h3>Kernel responsibilities</h3>
+        <ul>
+          <li>Register and manage Kprobe/Kretprobe instances.</li>
+          <li>Capture trusted kernel facts and returned status values.</li>
+          <li>Apply bounded fast filters and rate limits.</li>
+          <li>Create complete binary event records.</li>
+          <li>Maintain per-CPU rings, statistics, and poll wakeups.</li>
+          <li>Validate device access and control requests.</li>
+        </ul>
+
+        <h3>User-space responsibilities</h3>
+        <ul>
+          <li>Read and validate binary records.</li>
+          <li>Enrich events with user, namespace, cgroup, hash, and path information.</li>
+          <li>Maintain stable process and network-flow correlation state.</li>
+          <li>Compile and evaluate rules.</li>
+          <li>Write security events, alerts, and diagnostics.</li>
+          <li>Expose health and control interfaces to CLI and agent SDK clients.</li>
+        </ul>
+
+        <h3>Design principles</h3>
+        <ul>
+          <li>The kernel records facts; user space interprets them.</li>
+          <li>No unbounded allocation or sleep in a probe fast path.</li>
+          <li>Every event includes a source, sequence, timestamp, and process identity.</li>
+          <li>Loss, unsupported probes, and malformed input are visible and measurable.</li>
+          <li>Complex policy logic never runs in Kprobe context.</li>
+        </ul>
+      </section>
+
+      <section id="driver">
+        <h2>6. Kernel Driver Design</h2>
+
+        <h3>Driver modules</h3>
+        <pre><code>driver/
+|-- core/
+|   |-- agentlens_main.c
+|   |-- device.c
+|   |-- ioctl.c
+|   |-- ring.c
+|   |-- event.c
+|   |-- workqueue.c
+|   |-- slot_pool.c
+|   `-- context.c
+|-- hooks/
+|   |-- process.c
+|   |-- thread.c
+|   |-- exec.c
+|   |-- filesystem.c
+|   |-- image.c
+|   |-- network.c
+|   |-- credential.c
+|   `-- kernel_module.c
+|-- filters/
+|   |-- fast_filter.c
+|   `-- rate_limit.c
+|-- compat/
+|   |-- symbol_resolver.c
+|   `-- kernel_version.c
+`-- include/uapi/agentlens.h</code></pre>
+
+        <h3>Probe registry</h3>
+        <pre><code>struct agl_probe_spec {
+    const char *name;
+    const char *symbols[4];
+    enum agl_probe_kind kind;
+    bool required;
+    int (*register_one)(const char *symbol);
+    void (*unregister_one)(void);
+};
+
+struct agl_probe_status {
+    u32 probe_id;
+    s32 result;
+    bool active;
+    char symbol[96];
+};</code></pre>
+
+        <ul>
+          <li>Required probes include exec, process exit, network connect, and basic file open.</li>
+          <li>Optional probes include DNS, mprotect, memfd, module load, and less common file operations.</li>
+          <li>A failed probe is recorded in health state and does not prevent unrelated probes from working.</li>
+          <li>Every event includes the probe identifier that generated it.</li>
+        </ul>
+
+        <h3>Kretprobe requirements</h3>
+        <ul>
+          <li>Use fixed-size <code>ri-&gt;data</code> structures.</li>
+          <li>Set <code>maxactive</code> to at least <code>max(64, 2 * num_possible_cpus())</code>.</li>
+          <li>Acquire object references in the entry handler and release them in the return handler.</li>
+          <li>Never retain pointers to function stack frames after a function returns.</li>
+          <li>Guarantee cleanup for missing return handlers and failed entry handlers.</li>
+        </ul>
+
+        <h3>Symbol compatibility</h3>
+        <ol>
+          <li>Select function signatures at compile time using kernel version and configuration.</li>
+          <li>Try alternate symbols at module load time.</li>
+          <li>Expose the active probe bitmap and symbol names through health APIs.</li>
+          <li>Cache expensive symbol resolution during initialization.</li>
+          <li>Handle kernel lockdown and restricted kallsyms environments explicitly.</li>
+        </ol>
+
+        <blockquote>
+          Linux 5.7 and later no longer export <code>kallsyms_lookup_name()</code> by default.
+          Symbol resolution must use a supported, version-specific mechanism and should be
+          performed only during initialization. Resolved addresses and status must be cached
+          and exposed through the driver health interface.
+        </blockquote>
+
+        <h3>Fast path and deferred path</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Fast path</th>
+              <th>Deferred path</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Copy fixed scalar fields and reserve a slot.</td>
+              <td>Resolve paths with <code>d_path()</code>.</td>
+            </tr>
+            <tr>
+              <td>Read basic task, file, and socket identifiers.</td>
+              <td>Copy bounded argv, environment, and DNS data.</td>
+            </tr>
+            <tr>
+              <td>Acquire atomic references to kernel objects.</td>
+              <td>Compute image or content-prefix hashes.</td>
+            </tr>
+            <tr>
+              <td>Queue to a per-CPU enrichment worker.</td>
+              <td>Release references, encode the record, and wake the reader.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Process context</h3>
+        <pre><code>struct agl_process_ctx {
+    u64 key;
+    u32 pid;
+    u32 tgid;
+    u32 ppid;
+    u32 pgid;
+    u32 sid;
+    u64 start_time;
+    u64 agent_session_id;
+    u64 root_correlation_id;
+    u64 conversation_id;
+    u64 tool_call_id;
+    u32 uid;
+    u32 gid;
+    u32 flags;
+};</code></pre>
+
+        <p>
+          The kernel keeps only the minimum context required on the hot path. Rich context
+          is maintained in the user-space service. RCU hash tables and copy-on-publish
+          updates should be used for process context.
+        </p>
+      </section>
+
+      <section id="probes">
+        <h2>7. Kprobe Matrix</h2>
+        <p class="section-note">
+          The following table lists preferred Linux 5.15 symbols. Implementations must include
+          alternatives and version adapters for other Ubuntu 22.04 kernel variants.
+        </p>
+
+        <h3>Process, thread, and identity</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Capability</th>
+              <th>Preferred symbol</th>
+              <th>Probe type</th>
+              <th>Fields</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Process/thread creation</td>
+              <td><code>wake_up_new_task</code></td>
+              <td>kprobe</td>
+              <td>PID, TGID, PPID, start time, command</td>
+              <td>Classify by PID == TGID; filter kernel threads.</td>
+            </tr>
+            <tr>
+              <td>Successful exec</td>
+              <td><code>begin_new_exec</code></td>
+              <td>kretprobe</td>
+              <td>Return code, bprm, file, filename</td>
+              <td>Acquire the file reference in the entry handler.</td>
+            </tr>
+            <tr>
+              <td>Exec arguments</td>
+              <td><code>__x64_sys_execve</code>, <code>__x64_sys_execveat</code></td>
+              <td>kretprobe</td>
+              <td>Bounded argv, environment summary, cwd</td>
+              <td>Apply total byte and item limits.</td>
+            </tr>
+            <tr>
+              <td>Task exit</td>
+              <td><code>do_exit</code></td>
+              <td>kprobe</td>
+              <td>PID, TGID, start time, exit code</td>
+              <td>Emit thread exit and derive process exit in user space.</td>
+            </tr>
+            <tr>
+              <td>Credential change</td>
+              <td><code>commit_creds</code></td>
+              <td>kprobe</td>
+              <td>Old/new UID, GID, capabilities</td>
+              <td>Treat transitions to stronger credentials as high priority.</td>
+            </tr>
+            <tr>
+              <td>Process inspection</td>
+              <td><code>__x64_sys_ptrace</code>, process_vm functions</td>
+              <td>kretprobe</td>
+              <td>Target PID, request, return code</td>
+              <td>Optional high-priority security event.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>File system</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Event</th>
+              <th>Preferred symbols</th>
+              <th>Probe type</th>
+              <th>Output</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Open</td>
+              <td><code>do_filp_open</code></td>
+              <td>kretprobe</td>
+              <td>Resolved file path, flags, file mode, return code</td>
+            </tr>
+            <tr>
+              <td>Read</td>
+              <td><code>vfs_read</code></td>
+              <td>kretprobe</td>
+              <td>File, requested bytes, returned bytes, status</td>
+            </tr>
+            <tr>
+              <td>Write</td>
+              <td><code>vfs_write</code></td>
+              <td>kretprobe</td>
+              <td>File, requested bytes, returned bytes, optional prefix hash</td>
+            </tr>
+            <tr>
+              <td>Create</td>
+              <td><code>vfs_create</code>, <code>security_inode_create</code></td>
+              <td>kretprobe</td>
+              <td>Parent path, name, mode, status</td>
+            </tr>
+            <tr>
+              <td>Unlink</td>
+              <td><code>vfs_unlink</code></td>
+              <td>kretprobe</td>
+              <td>Parent path, name, inode, status</td>
+            </tr>
+            <tr>
+              <td>Remove directory</td>
+              <td><code>vfs_rmdir</code></td>
+              <td>kretprobe</td>
+              <td>Parent path, name, inode, status</td>
+            </tr>
+            <tr>
+              <td>Rename</td>
+              <td><code>vfs_rename</code></td>
+              <td>kretprobe</td>
+              <td>Old path, new path, mount ID, status</td>
+            </tr>
+            <tr>
+              <td>Link</td>
+              <td><code>vfs_link</code></td>
+              <td>kretprobe</td>
+              <td>Old path, new path, inode, status</td>
+            </tr>
+            <tr>
+              <td>Symlink</td>
+              <td><code>vfs_symlink</code></td>
+              <td>kretprobe</td>
+              <td>Parent path, target, status</td>
+            </tr>
+            <tr>
+              <td>chmod</td>
+              <td><code>chmod_common</code>, <code>notify_change</code></td>
+              <td>kretprobe</td>
+              <td>Path, old/new mode, status</td>
+            </tr>
+            <tr>
+              <td>chown</td>
+              <td><code>chown_common</code></td>
+              <td>kretprobe</td>
+              <td>Path, old/new UID and GID, status</td>
+            </tr>
+            <tr>
+              <td>xattr</td>
+              <td><code>vfs_setxattr</code></td>
+              <td>kretprobe</td>
+              <td>Path, attribute name, value length or hash, status</td>
+            </tr>
+            <tr>
+              <td>Mount</td>
+              <td><code>do_mount</code></td>
+              <td>kretprobe</td>
+              <td>Device, target, file-system type, flags, status</td>
+            </tr>
+            <tr>
+              <td>Unmount</td>
+              <td><code>path_umount</code>, <code>do_umount</code></td>
+              <td>kretprobe</td>
+              <td>Target, flags, status</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Image and module loading</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Event</th>
+              <th>Probe target</th>
+              <th>Type</th>
+              <th>Notes</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>image.elf_exec</code></td>
+              <td><code>load_elf_binary</code></td>
+              <td>kretprobe</td>
+              <td>Successful primary ELF load.</td>
+            </tr>
+            <tr>
+              <td><code>image.interpreter</code></td>
+              <td><code>load_elf_interp</code></td>
+              <td>kretprobe</td>
+              <td>Dynamic loader or interpreter path.</td>
+            </tr>
+            <tr>
+              <td><code>image.library_load</code></td>
+              <td><code>mmap_region</code></td>
+              <td>kretprobe</td>
+              <td>File-backed executable mapping.</td>
+            </tr>
+            <tr>
+              <td><code>image.mprotect_exec</code></td>
+              <td><code>security_file_mprotect</code></td>
+              <td>kprobe</td>
+              <td>New executable permission, especially anonymous or temporary mappings.</td>
+            </tr>
+            <tr>
+              <td><code>image.memfd</code></td>
+              <td><code>__x64_sys_memfd_create</code></td>
+              <td>kprobe</td>
+              <td>Memfd name and flags.</td>
+            </tr>
+            <tr>
+              <td><code>image.module_load</code></td>
+              <td><code>do_init_module</code></td>
+              <td>kprobe</td>
+              <td>Module file and loading process.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Network</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Event</th>
+              <th>Probe target</th>
+              <th>Type</th>
+              <th>Output</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>TCP connect</td>
+              <td><code>tcp_v4_connect</code>, <code>tcp_v6_connect</code></td>
+              <td>kretprobe</td>
+              <td>Local and remote tuple, return code</td>
+            </tr>
+            <tr>
+              <td>UDP connect</td>
+              <td><code>ip4_datagram_connect</code>, <code>ip6_datagram_connect</code></td>
+              <td>kretprobe</td>
+              <td>Local and remote tuple, return code</td>
+            </tr>
+            <tr>
+              <td>Connect fallback</td>
+              <td><code>__x64_sys_connect</code></td>
+              <td>kretprobe</td>
+              <td>Unknown or unsupported protocol family</td>
+            </tr>
+            <tr>
+              <td>Accept</td>
+              <td><code>inet_csk_accept</code>, <code>__x64_sys_accept4</code></td>
+              <td>kretprobe</td>
+              <td>Accepted socket tuple</td>
+            </tr>
+            <tr>
+              <td>Bind</td>
+              <td><code>__x64_sys_bind</code></td>
+              <td>kretprobe</td>
+              <td>Local tuple and status</td>
+            </tr>
+            <tr>
+              <td>Flow state</td>
+              <td><code>tcp_set_state</code></td>
+              <td>kprobe</td>
+              <td>Old/new state and socket tuple</td>
+            </tr>
+            <tr>
+              <td>UDP send or receive</td>
+              <td><code>udp_sendmsg</code>, <code>udp_recvmsg</code></td>
+              <td>kretprobe</td>
+              <td>Tuple, bytes, optional DNS payload</td>
+            </tr>
+            <tr>
+              <td>TCP byte counters</td>
+              <td><code>tcp_sendmsg_locked</code>, <code>tcp_recvmsg_locked</code></td>
+              <td>kretprobe</td>
+              <td>Aggregated stream byte counts</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Common filtering</h3>
+        <pre><code>static bool agl_should_emit(const struct agl_probe_cfg *cfg)
+{
+    if (current-&gt;flags &amp; PF_KTHREAD)
+        return cfg-&gt;include_kernel_threads;
+
+    if (!current-&gt;mm)
+        return cfg-&gt;include_kernel_context;
+
+    return agl_fast_filter_match(cfg, current);
+}</code></pre>
+      </section>
+
+      <section id="event-pipeline">
+        <h2>8. Event Pipeline</h2>
+
+        <h3>Event slot lifecycle</h3>
+        <ol>
+          <li>The probe handler reserves a fixed-size event slot.</li>
+          <li>The handler snapshots sequence, timestamps, process identity, and probe metadata.</li>
+          <li>The handler acquires references for file, path, socket, or other required objects.</li>
+          <li>A Workqueue performs deferred enrichment within a fixed budget.</li>
+          <li>The complete binary record is written to the critical or normal ring.</li>
+          <li>References and the event slot are released on every success and failure path.</li>
+        </ol>
+
+        <h3>Ring design</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Property</th>
+              <th>Design</th>
+              <th>Reason</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Layout</td>
+              <td>Per-CPU page rings</td>
+              <td>Reduce multi-core writer contention.</td>
+            </tr>
+            <tr>
+              <td>Capacity</td>
+              <td>2 to 8 MiB per CPU, configurable</td>
+              <td>Balance memory use and burst tolerance.</td>
+            </tr>
+            <tr>
+              <td>Queues</td>
+              <td>Critical and normal</td>
+              <td>Prioritize exec, privilege changes, network connect, and module activity.</td>
+            </tr>
+            <tr>
+              <td>Records</td>
+              <td>Complete records only</td>
+              <td>Simplifies parsing and prevents partial delivery.</td>
+            </tr>
+            <tr>
+              <td>Ordering</td>
+              <td>Global atomic sequence</td>
+              <td>Merge rings and detect gaps.</td>
+            </tr>
+            <tr>
+              <td>Full queue</td>
+              <td>Drop new records by default</td>
+              <td>Provides deterministic behavior and bounded latency.</td>
+            </tr>
+            <tr>
+              <td>Wakeup</td>
+              <td>Waitqueue and poll</td>
+              <td>Avoid fixed-interval sleep polling.</td>
+            </tr>
+            <tr>
+              <td>Consumers</td>
+              <td>One event owner in the initial release</td>
+              <td>Prevent multiple services from consuming each other's events.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Priority classes</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Critical events</th>
+              <th>Normal events</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Process create, exec, and exit</td>
+              <td>File read and write</td>
+            </tr>
+            <tr>
+              <td>Credential change</td>
+              <td>Library loading</td>
+            </tr>
+            <tr>
+              <td>Network connect</td>
+              <td>TCP byte counters</td>
+            </tr>
+            <tr>
+              <td>Module load</td>
+              <td>Low-risk file open</td>
+            </tr>
+            <tr>
+              <td>Executable mprotect, memfd, and ptrace</td>
+              <td>Sampled or aggregated events</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Ring statistics</h3>
+        <pre><code>struct agl_ring_stats {
+    u64 produced;
+    u64 consumed;
+    u64 dropped_critical;
+    u64 dropped_normal;
+    u64 overwritten;
+    u64 bytes_used;
+    u64 bytes_total;
+    u64 wait_wakeups;
+    u32 reader_active;
+};</code></pre>
+
+        <p>
+          The service periodically reads these statistics. A sequence gap or dropped-event
+          delta generates a <code>telemetry.gap</code> record. Event loss must never be silent.
+        </p>
+      </section>
+
+      <section id="uapi">
+        <h2>9. Driver UAPI</h2>
+
+        <h3>Device interface</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Interface</th>
+              <th>Meaning</th>
+              <th>Permission</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>open("/dev/agentlens", O_RDWR)</code></td>
+              <td>Open control and attempt to become the event owner</td>
+              <td>Root or dedicated service account</td>
+            </tr>
+            <tr>
+              <td><code>read()</code></td>
+              <td>Return one or more complete event records</td>
+              <td>Event owner</td>
+            </tr>
+            <tr>
+              <td><code>poll()</code></td>
+              <td>Wait for critical or normal ring data</td>
+              <td>Event owner</td>
+            </tr>
+            <tr>
+              <td><code>ioctl()</code></td>
+              <td>Version, statistics, filters, context, and health</td>
+              <td>Root or <code>CAP_SYS_ADMIN</code></td>
+            </tr>
+            <tr>
+              <td><code>close()</code></td>
+              <td>Release ownership and per-file resources</td>
+              <td>File owner</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Control commands</h3>
+        <pre><code>#define AGL_IOC_MAGIC              'A'
+
+#define AGL_IOC_GET_VERSION        _IOR(AGL_IOC_MAGIC, 0x00, struct agl_version)
+#define AGL_IOC_GET_STATS          _IOR(AGL_IOC_MAGIC, 0x01, struct agl_stats)
+#define AGL_IOC_GET_PROBES         _IOR(AGL_IOC_MAGIC, 0x02, struct agl_probe_batch)
+#define AGL_IOC_SET_EVENT_MASK     _IOW(AGL_IOC_MAGIC, 0x10, struct agl_event_mask)
+#define AGL_IOC_LOAD_FAST_FILTER   _IOW(AGL_IOC_MAGIC, 0x11, struct agl_filter_blob)
+#define AGL_IOC_CLEAR_FAST_FILTER  _IO (AGL_IOC_MAGIC, 0x12)
+#define AGL_IOC_UPDATE_SELF_CTX    _IOW(AGL_IOC_MAGIC, 0x20, struct agl_self_ctx)
+#define AGL_IOC_UPDATE_PROC_CTX    _IOW(AGL_IOC_MAGIC, 0x21, struct agl_proc_ctx)
+#define AGL_IOC_SET_AGENT_TAG      _IOW(AGL_IOC_MAGIC, 0x22, struct agl_agent_tag)
+#define AGL_IOC_GET_HEALTH         _IOR(AGL_IOC_MAGIC, 0x30, struct agl_health)</code></pre>
+
+        <blockquote>
+          Variable-length ioctl payloads must be contiguous after the fixed user structure.
+          The kernel copies the full request once and validates all offsets and lengths.
+          Nested user pointers are not allowed.
+        </blockquote>
+
+        <h3>Event record</h3>
+        <pre><code>struct agl_record_header {
+    __u32 size;
+    __u16 version;
+    __u16 record_type;
+    __u32 flags;
+    __u32 source_probe;
+    __u64 sequence;
+    __u8 payload[];
+};
+
+struct agl_event_header {
+    __u64 timestamp_realtime_ns;
+    __u64 timestamp_monotonic_ns;
+    __u32 pid;
+    __u32 tgid;
+    __u32 tid;
+    __u32 ppid;
+    __u32 uid;
+    __u32 gid;
+    __u64 start_time;
+    __u64 agent_session_id;
+    __u64 correlation_id;
+    __u64 conversation_id;
+    __u64 tool_call_id;
+    __u32 event_type;
+    __u32 payload_bytes;
+};</code></pre>
+
+        <h3>TLV payload</h3>
+        <pre><code>struct agl_tlv {
+    __u16 type;
+    __u16 flags;
+    __u32 length;
+    __u8 value[];
+};</code></pre>
+
+        <p>
+          Reserved TLV types include PROCESS, THREAD, FILE, IMAGE, NETWORK, CREDENTIAL,
+          NAMESPACE, RESULT, ERROR, and EXTENSION. Unknown TLVs must be skipped safely by
+          older readers.
+        </p>
+
+        <h3>Read and poll semantics</h3>
+        <ul>
+          <li>No data with <code>O_NONBLOCK</code>: return <code>-EAGAIN</code>.</li>
+          <li>Blocking read: wait until a complete record is available.</li>
+          <li>Read buffer smaller than the first record: return <code>-EMSGSIZE</code> without consuming data.</li>
+          <li>Module shutdown: read returns zero and poll reports <code>POLLHUP</code>.</li>
+          <li>User copy failure: return <code>-EFAULT</code> without advancing the tail.</li>
+        </ul>
+      </section>
+
+      <section id="service">
+        <h2>10. User-space Service</h2>
+        <p>
+          The recommended implementation language is Rust. The service must use bounded
+          channels, fixed worker counts, typed UAPI structures, and no arbitrary script
+          execution for rules.
+        </p>
+
+        <h3>Workers</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Worker</th>
+              <th>Concurrency</th>
+              <th>Input</th>
+              <th>Output</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>driver-reader</td>
+              <td>1</td>
+              <td>Poll and read from the driver</td>
+              <td>Raw event records</td>
+            </tr>
+            <tr>
+              <td>normalizer</td>
+              <td>Fixed pool</td>
+              <td>Raw records</td>
+              <td>Normalized events</td>
+            </tr>
+            <tr>
+              <td>process-correlator</td>
+              <td>1 actor</td>
+              <td>Normalized events</td>
+              <td>Process lineage and session context</td>
+            </tr>
+            <tr>
+              <td>network-correlator</td>
+              <td>1 actor</td>
+              <td>Network events</td>
+              <td>Flow-correlated events</td>
+            </tr>
+            <tr>
+              <td>rule-engine</td>
+              <td>1 actor</td>
+              <td>Correlated events</td>
+              <td>Events and alerts</td>
+            </tr>
+            <tr>
+              <td>event-writer</td>
+              <td>1</td>
+              <td>Event channel</td>
+              <td>Security event sink</td>
+            </tr>
+            <tr>
+              <td>alert-writer</td>
+              <td>1</td>
+              <td>Alert channel</td>
+              <td>Alert sink</td>
+            </tr>
+            <tr>
+              <td>control-server</td>
+              <td>1</td>
+              <td>UNIX socket</td>
+              <td>Responses and configuration changes</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Reader loop</h3>
+        <pre><code>loop {
+    let ready = poll(&amp;[driver_fd, shutdown_fd, control_fd], -1)?;
+
+    if ready.shutdown() {
+        break;
+    }
+
+    if ready.control() {
+        handle_control_connection()?;
+    }
+
+    if ready.driver() {
+        match driver.read_batch(&amp;mut buffer) {
+            Ok(0) =&gt; break,
+            Ok(n) =&gt; frame_parser.push(&amp;buffer[..n])?,
+            Err(ErrorKind::WouldBlock) =&gt; {}
+            Err(ErrorKind::Interrupted) =&gt; {}
+            Err(err) =&gt; return reconnect_or_fail(err),
+        }
+    }
+}</code></pre>
+
+        <h3>Normalization</h3>
+        <ul>
+          <li>Preserve raw path bytes and produce a display representation.</li>
+          <li>Resolve UID and GID to local users.</li>
+          <li>Add cgroup, mount namespace, network namespace, and PID namespace information.</li>
+          <li>Compute executable hashes and add package, build-ID, or signature information where available.</li>
+          <li>Normalize addresses, ports, protocol families, and DNS names.</li>
+        </ul>
+
+        <h3>Correlation</h3>
+        <ul>
+          <li>Use PID, PID namespace, and process start time as the stable process key.</li>
+          <li>Maintain parent-child relationships and AgentSessionId inheritance.</li>
+          <li>Maintain conversation and tool-call tags for descendant processes.</li>
+          <li>Use network namespace plus socket tuple as the stable flow key.</li>
+          <li>Use device, inode, mount ID, and path as file identity fields.</li>
+        </ul>
+
+        <h3>Caches</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Cache</th>
+              <th>Capacity</th>
+              <th>Invalidation</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Usernames</td>
+              <td>Local user set</td>
+              <td>NSS or passwd change, or TTL</td>
+            </tr>
+            <tr>
+              <td>Executable hashes</td>
+              <td>LRU of 4K to 16K entries</td>
+              <td>Device, inode, size, or mtime change</td>
+            </tr>
+            <tr>
+              <td>Process lineage</td>
+              <td>Active processes plus short history</td>
+              <td>Process exit plus grace period</td>
+            </tr>
+            <tr>
+              <td>Arguments and cwd</td>
+              <td>Small LRU</td>
+              <td>Short TTL</td>
+            </tr>
+            <tr>
+              <td>Namespace and cgroup</td>
+              <td>LRU of 1K to 4K entries</td>
+              <td>Namespace or cgroup invalidation</td>
+            </tr>
+            <tr>
+              <td>Network flows</td>
+              <td>Active flows plus short closed history</td>
+              <td>Close state or timeout</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Health reporting</h3>
+        <p>
+          Every 10 to 30 seconds, the service records driver version, active probe bitmap,
+          dropped-event counters, queue depth, rule version, sink errors, and process-table
+          size as an internal health record.
+        </p>
+      </section>
+
+      <section id="context">
+        <h2>11. Context and Correlation</h2>
+
+        <h3>Stable process identity</h3>
+        <pre><code>proc_key = (pid_namespace_inode, pid, process_start_time)</code></pre>
+        <p>
+          PID reuse makes a plain PID unsafe as a long-lived identity. Process caches, rule
+          state, and deduplication must use the complete key.
+        </p>
+
+        <h3>AgentLens semantic fields</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Field</th>
+              <th>Source</th>
+              <th>Purpose</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>agent_session_id</code></td>
+              <td>Inherited from the agent root process</td>
+              <td>Group all descendant behavior from one agent session.</td>
+            </tr>
+            <tr>
+              <td><code>correlation_id</code></td>
+              <td>Kernel sequence or user-space context</td>
+              <td>Associate behavior from one high-level operation.</td>
+            </tr>
+            <tr>
+              <td><code>conversation_id</code></td>
+              <td>Agent context socket</td>
+              <td>Associate activity with a conversation.</td>
+            </tr>
+            <tr>
+              <td><code>tool_call_id</code></td>
+              <td>Agent context socket or exec hook</td>
+              <td>Associate one tool invocation with processes and I/O.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Agent context socket</h3>
+        <pre><code>/run/agentlens/agent.sock
+SOCK_SEQPACKET or length-framed SOCK_STREAM
+mode 0660 root:agentlens</code></pre>
+        <ul>
+          <li>The service obtains the real client UID, GID, and PID through <code>SO_PEERCRED</code>.</li>
+          <li>The client cannot update context for an arbitrary unrelated process.</li>
+          <li>The service reads trustworthy process metadata from <code>/proc</code>.</li>
+          <li>Context updates include a version and TTL.</li>
+          <li>The service updates kernel context only after identity validation.</li>
+        </ul>
+
+        <h3>Process exit synthesis</h3>
+        <ol>
+          <li>Receive a thread exit event and remove the TID from the TGID's live set.</li>
+          <li>When the set is empty and the grace period expires, create a process exit event.</li>
+          <li>Remove process-scoped rule state.</li>
+          <li>Keep a short historical summary for late correlation.</li>
+          <li>Record whether the process executed, its last exit code, and its agent session.</li>
+        </ol>
+      </section>
+
+      <section id="rules">
+        <h2>12. Rule Engine</h2>
+
+        <h3>Two-layer architecture</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Kernel fast filter</th>
+              <th>User-space rule engine</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Event mask</td>
+              <td>Single-event expressions</td>
+            </tr>
+            <tr>
+              <td>Path-prefix trie</td>
+              <td>Time windows and sequence conditions</td>
+            </tr>
+            <tr>
+              <td>Executable hash, UID, and PID filters</td>
+              <td>Process-tree correlation</td>
+            </tr>
+            <tr>
+              <td>CIDR and port ranges</td>
+              <td>Multi-stage file, process, and network rules</td>
+            </tr>
+            <tr>
+              <td>Token-bucket rate limits</td>
+              <td>Thresholds, suppression, and exceptions</td>
+            </tr>
+            <tr>
+              <td>Small static rule count</td>
+              <td>Versioned and hot-reloadable rule set</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Rule schema</h3>
+        <pre><code>id: webserver_shell_spawn
+name: Web server spawns a shell
+enabled: true
+severity: high
+window: 30s
+
+sequence:
+  - event: process.exec
+    where:
+      exe.prefix:
+        - /usr/sbin/nginx
+        - /usr/sbin/apache2
+  - event: process.exec
+    where:
+      exe.prefix:
+        - /bin/sh
+        - /bin/bash
+        - /usr/bin/dash
+  - event: net.connect
+    where:
+      remote.ip.not_in:
+        - 127.0.0.0/8
+        - 10.0.0.0/8
+        - 172.16.0.0/12
+        - 192.168.0.0/16
+
+actions:
+  - alert
+  - tag:
+      name: suspicious_webserver_chain</code></pre>
+
+        <h3>Compilation</h3>
+        <pre><code>YAML or TOML
+    |
+    +-- schema validation
+    +-- field and type validation
+    +-- regex size and timeout checks
+    +-- CIDR and path-prefix normalization
+    +-- sequence DFA construction
+    `-- immutable CompiledRuleSet
+             |
+             `-- atomic hot swap</code></pre>
+
+        <h3>Initial rule set</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Rule</th>
+              <th>Primary signal</th>
+              <th>Severity</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Temporary-directory execution</td>
+              <td>Executable under /tmp, /var/tmp, or /dev/shm</td>
+              <td>High</td>
+            </tr>
+            <tr>
+              <td>Web server shell child</td>
+              <td>nginx or Apache process executes a shell</td>
+              <td>Critical</td>
+            </tr>
+            <tr>
+              <td>Persistence configuration write</td>
+              <td>Write to cron, systemd, authorized_keys, or ld.so.preload</td>
+              <td>High</td>
+            </tr>
+            <tr>
+              <td>Executable anonymous memory</td>
+              <td>mprotect grants execute permission</td>
+              <td>High</td>
+            </tr>
+            <tr>
+              <td>Memfd loader</td>
+              <td>memfd followed by exec or executable mapping</td>
+              <td>High</td>
+            </tr>
+            <tr>
+              <td>Privilege escalation</td>
+              <td>Credential change results in effective UID 0</td>
+              <td>Critical</td>
+            </tr>
+            <tr>
+              <td>Kernel module load</td>
+              <td>Module load outside an allowlist</td>
+              <td>Critical</td>
+            </tr>
+            <tr>
+              <td>Unexpected outbound connection</td>
+              <td>Web worker connects to a public address</td>
+              <td>Medium or high</td>
+            </tr>
+            <tr>
+              <td>Mass file deletion</td>
+              <td>Unlink threshold exceeded within 30 seconds</td>
+              <td>Medium</td>
+            </tr>
+            <tr>
+              <td>Process injection</td>
+              <td>ptrace or process_vm_writev against a protected process</td>
+              <td>High</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Actions</h3>
+        <ul>
+          <li><code>log</code>: preserve the event.</li>
+          <li><code>alert</code>: emit an alert with related event IDs.</li>
+          <li><code>tag</code>: attach a label to a process, session, or future event.</li>
+          <li><code>drop</code>: suppress user-space output only.</li>
+          <li><code>suppress</code>: deduplicate by rule, process, and TTL.</li>
+          <li><code>deny</code>: not implemented in the first release.</li>
+        </ul>
+      </section>
+
+      <section id="logging">
+        <h2>13. Logging</h2>
+
+        <h3>Log streams</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Stream</th>
+              <th>Purpose</th>
+              <th>Default destination</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Security events</td>
+              <td>Complete normalized event stream</td>
+              <td><code>/var/log/agentlens/events.jsonl</code></td>
+            </tr>
+            <tr>
+              <td>Alerts</td>
+              <td>Rule matches, severity, related event IDs, suppression data</td>
+              <td><code>/var/log/agentlens/alerts.jsonl</code></td>
+            </tr>
+            <tr>
+              <td>Diagnostics</td>
+              <td>Driver health, probe status, drops, rule errors, sink errors</td>
+              <td><code>/var/log/agentlens/agentlensd.log</code></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Event JSON example</h3>
+        <pre><code>{
+  "schema": "agentlens.event.v1",
+  "event_id": "01J00000000000000000000000",
+  "event_type": "process.exec",
+  "sequence": 184921,
+  "host": {
+    "hostname": "ubuntu-lab",
+    "boot_id": "00000000-0000-0000-0000-000000000000",
+    "kernel": "5.15.0-000-generic"
+  },
+  "time": {
+    "realtime_ns": 1788772800123456789,
+    "monotonic_ns": 98123123456789
+  },
+  "process": {
+    "pid": 4312,
+    "tgid": 4312,
+    "ppid": 4201,
+    "start_time": 882341120,
+    "uid": 33,
+    "exe": "/usr/bin/curl",
+    "argv": ["curl", "https://example.invalid"],
+    "agent_session_id": 7001,
+    "correlation_id": 990012
+  },
+  "result": {
+    "errno": 0
+  },
+  "source": {
+    "probe": "exec.begin_new_exec",
+    "probe_version": 1
+  }
+}</code></pre>
+
+        <h3>Event field groups</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Group</th>
+              <th>Fields</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Common</td>
+              <td>schema, event_id, event_type, sequence, source, flags</td>
+            </tr>
+            <tr>
+              <td>Time</td>
+              <td>realtime_ns, monotonic_ns, boot_id</td>
+            </tr>
+            <tr>
+              <td>Host</td>
+              <td>hostname, kernel, architecture, container runtime</td>
+            </tr>
+            <tr>
+              <td>Process</td>
+              <td>PID, TGID, TID, PPID, PGID, SID, start time, UID, GID, command, executable, argv, cwd</td>
+            </tr>
+            <tr>
+              <td>Namespace</td>
+              <td>PID namespace, mount namespace, network namespace, cgroup ID, container ID, pod name</td>
+            </tr>
+            <tr>
+              <td>File</td>
+              <td>path, raw path, flags, mode, inode, device, file-system ID, offset, length</td>
+            </tr>
+            <tr>
+              <td>Image</td>
+              <td>path, SHA-256, build ID, interpreter, mapping, package or signature information</td>
+            </tr>
+            <tr>
+              <td>Network</td>
+              <td>family, protocol, addresses, ports, state, bytes, DNS information</td>
+            </tr>
+            <tr>
+              <td>Result</td>
+              <td>errno, status, action</td>
+            </tr>
+            <tr>
+              <td>Correlation</td>
+              <td>agent_session_id, correlation_id, conversation_id, tool_call_id</td>
+            </tr>
+            <tr>
+              <td>Rule</td>
+              <td>rule_id, rule_version, severity, tags</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Path and privacy handling</h3>
+        <ul>
+          <li>Path names are byte strings and may not be valid UTF-8.</li>
+          <li>Store a display path and a base64-encoded raw path when required.</li>
+          <li>Do not capture full file content by default.</li>
+          <li>Do not capture complete environment variables by default.</li>
+          <li>Redact fields whose names indicate tokens, passwords, secrets, cookies, or credentials.</li>
+          <li>Use a JSON encoder that rejects or safely escapes control characters.</li>
+        </ul>
+
+        <h3>Rotation and durability</h3>
+        <ul>
+          <li>Default maximum file size: 64 MiB.</li>
+          <li>Keep 10 to 20 backup files.</li>
+          <li>Compress rotated files with gzip.</li>
+          <li>Use directory mode 0750 and file mode 0600.</li>
+          <li>Flush normal events periodically.</li>
+          <li>Optionally fsync high-severity alerts immediately.</li>
+          <li>If the sink fails, reduce event scope or stop consumption instead of growing memory without limits.</li>
+        </ul>
+
+        <h3>Sink interface</h3>
+        <pre><code>trait EventSink {
+    fn emit(&amp;mut self, event: &amp;NormalizedEvent) -&gt; Result&lt;()&gt;;
+    fn flush(&amp;mut self) -&gt; Result&lt;()&gt;;
+    fn health(&amp;self) -&gt; SinkHealth;
+}</code></pre>
+
+        <p>
+          The initial implementation includes JSON Lines, stdout, and journald sinks.
+          Optional future sinks may use protobuf, Kafka, gRPC, or HTTP without changing the
+          kernel UAPI.
+        </p>
+      </section>
+
+      <section id="flows">
+        <h2>14. End-to-end Flows</h2>
+
+        <h3>Service startup</h3>
+        <ol>
+          <li>The module registers a miscdevice, waitqueue, event rings, and event-slot pools.</li>
+          <li>The probe registry registers required and optional probes and exposes their status.</li>
+          <li>The service opens the device and requests protocol, kernel, ABI, probe, and ring information.</li>
+          <li>The service becomes the event owner and applies event masks and fast filters.</li>
+          <li>The service starts normalization, correlation, rule, and logging workers.</li>
+          <li>The service enters the poll loop and begins consuming records.</li>
+          <li>If critical probes are unavailable, the service enters a degraded state and reports why.</li>
+        </ol>
+
+        <h3>Process execution</h3>
+        <ol>
+          <li><code>wake_up_new_task</code> emits process or thread creation.</li>
+          <li>Exec syscall return probes capture bounded arguments, environment summary, and cwd.</li>
+          <li><code>begin_new_exec</code> emits a successful process execution event.</li>
+          <li>ELF and mmap probes record the executable image, interpreter, and loaded libraries.</li>
+          <li>The service enriches the event with hashes, namespaces, and user information.</li>
+          <li>The process correlator inherits the AgentSessionId and tool-call context.</li>
+          <li>The rule engine evaluates process and sequence rules.</li>
+        </ol>
+
+        <h3>File write and persistence rule</h3>
+        <ol>
+          <li><code>vfs_write</code> acquires a file reference in the entry handler.</li>
+          <li>The return handler captures the number of bytes written.</li>
+          <li>The Workqueue resolves the path and adds inode, device, mount, and optional content-prefix hash.</li>
+          <li>The record is emitted to the normal or critical ring.</li>
+          <li>The normalizer identifies sensitive destinations such as cron or systemd configuration.</li>
+          <li>The rule engine correlates the write with recent process and network events.</li>
+          <li>The full event is written to events.jsonl and the match is written to alerts.jsonl.</li>
+        </ol>
+
+        <h3>Service crash and reconnect</h3>
+        <ol>
+          <li>Closing the device fd clears the event owner.</li>
+          <li>The kernel continues its bounded drop policy until a reader returns.</li>
+          <li>systemd restarts the service.</li>
+          <li>The service reads ring statistics and records telemetry gaps.</li>
+          <li>The service recompiles rules, takes event ownership, and resumes consumption.</li>
+          <li>State that cannot be reconstructed safely starts from the new baseline.</li>
+        </ol>
+
+        <h3>Module unload</h3>
+        <ol>
+          <li>The service closes the device and stops its reader.</li>
+          <li>The module sets its stopping state and removes the device.</li>
+          <li>All Kprobe and Kretprobe instances are unregistered.</li>
+          <li>The module waits for outstanding return probes, Workqueue work, RCU readers, and reader state.</li>
+          <li>Context, filters, rings, and event-slot pools are released.</li>
+        </ol>
+      </section>
+
+      <section id="repository">
+        <h2>15. Repository Layout</h2>
+        <pre><code>AgentLensLinux/
+|-- driver/
+|   |-- core/
+|   |-- hooks/
+|   |-- filters/
+|   |-- compat/
+|   |-- include/uapi/agentlens.h
+|   `-- Makefile
+|-- service/
+|   |-- Cargo.toml
+|   `-- src/
+|       |-- main.rs
+|       |-- driver/
+|       |-- normalize/
+|       |-- correlate/
+|       |-- rules/
+|       |-- sinks/
+|       `-- control/
+|-- tools/
+|   |-- agentlensctl/
+|   `-- event_decoder/
+|-- config/
+|   |-- agentlens.toml
+|   |-- agentlens.service
+|   `-- logrotate.d/agentlens
+|-- rules/
+|   |-- process/
+|   |-- filesystem/
+|   |-- image/
+|   |-- network/
+|   `-- sequence/
+|-- tests/
+|   |-- kunit/
+|   |-- service-unit/
+|   |-- integration/
+|   |-- fuzz/
+|   `-- fixtures/
+|-- packaging/
+|   |-- deb/
+|   |-- dkms/
+|   `-- rpm/
+`-- docs/</code></pre>
+
+        <h3>Rust crate boundaries</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Crate</th>
+              <th>Responsibility</th>
+              <th>Dependency direction</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><code>agentlens-uapi</code></td>
+              <td>UAPI structures, enums, size assertions, and decoding</td>
+              <td>No internal dependencies</td>
+            </tr>
+            <tr>
+              <td><code>agentlens-model</code></td>
+              <td>Typed security events and common fields</td>
+              <td>Depends on uapi</td>
+            </tr>
+            <tr>
+              <td><code>agentlens-driver</code></td>
+              <td>Open, poll, read, ioctl, and reconnect</td>
+              <td>Depends on uapi and model</td>
+            </tr>
+            <tr>
+              <td><code>agentlens-rules</code></td>
+              <td>Compile, state, and evaluate rules</td>
+              <td>Depends on model</td>
+            </tr>
+            <tr>
+              <td><code>agentlens-sinks</code></td>
+              <td>JSON Lines, journald, and future exporters</td>
+              <td>Depends on model</td>
+            </tr>
+            <tr>
+              <td><code>agentlensd</code></td>
+              <td>Runtime orchestration and configuration</td>
+              <td>Depends on all service crates</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="build">
+        <h2>16. Build and Deployment</h2>
+
+        <h3>Target baseline</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Item</th>
+              <th>Target</th>
+              <th>Verification</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Distribution</td>
+              <td>Ubuntu 22.04 LTS</td>
+              <td><code>/etc/os-release</code></td>
+            </tr>
+            <tr>
+              <td>Architecture</td>
+              <td>x86_64</td>
+              <td><code>uname -m</code></td>
+            </tr>
+            <tr>
+              <td>Kernel</td>
+              <td>5.15 generic first; HWE variants tested separately</td>
+              <td><code>uname -r</code></td>
+            </tr>
+            <tr>
+              <td>Build headers</td>
+              <td>Target-machine headers or DKMS</td>
+              <td><code>/lib/modules/$(uname -r)/build</code></td>
+            </tr>
+            <tr>
+              <td>Secure Boot</td>
+              <td>MOK signing or a documented test configuration</td>
+              <td><code>mokutil --sb-state</code></td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Kernel configuration</h3>
+        <pre><code>grep -E \
+  'CONFIG_(MODULES|KPROBES|KALLSYMS|KALLSYMS_ALL|DEBUG_INFO|KASAN|PREEMPT)=' \
+  /boot/config-$(uname -r)</code></pre>
+
+        <p>
+          <code>CONFIG_MODULES=y</code> and <code>CONFIG_KPROBES=y</code> are required.
+          <code>CONFIG_KPROBE_EVENTS</code> is not required because AgentLensLinux registers
+          its own handlers.
+        </p>
+
+        <h3>Build commands</h3>
+        <pre><code>sudo apt update
+sudo apt install -y \
+  build-essential dkms linux-headers-$(uname -r) \
+  libelf-dev pkg-config cmake clang llvm
+
+make -C driver -j"$(nproc)"
+cargo build --release --manifest-path service/Cargo.toml
+
+sudo insmod driver/agentlens.ko ring_mib=4
+ls -l /dev/agentlens
+sudo systemctl start agentlensd</code></pre>
+
+        <h3>DKMS configuration</h3>
+        <pre><code>PACKAGE_NAME="agentlens"
+PACKAGE_VERSION="0.1.0"
+BUILT_MODULE_NAME[0]="agentlens"
+DEST_MODULE_LOCATION[0]="/kernel/security"
+AUTOINSTALL="yes"</code></pre>
+
+        <h3>systemd unit</h3>
+        <pre><code>[Unit]
+Description=AgentLensLinux Host Monitoring Service
+After=systemd-modules-load.service
+Wants=systemd-modules-load.service
+
+[Service]
+Type=notify
+ExecStart=/usr/sbin/agentlensd --config /etc/agentlens/agentlens.toml
+Restart=on-failure
+RestartSec=2s
+LimitNOFILE=65536
+NoNewPrivileges=true
+ProtectHome=read-only
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target</code></pre>
+
+        <blockquote>
+          Ubuntu Secure Boot rejects unsigned third-party kernel modules by default.
+          Development environments must enroll a MOK; production builds require controlled
+          signing and version binding. Kernel lockdown may restrict Kprobe features, and the
+          service must report that state clearly.
+        </blockquote>
+      </section>
+
+      <section id="security">
+        <h2>17. Security Model</h2>
+
+        <h3>Device permissions</h3>
+        <ul>
+          <li><code>/dev/agentlens</code> defaults to mode 0600 and owner root.</li>
+          <li>The first release uses one device for control and event reading.</li>
+          <li>Every ioctl validates command, structure size, version, reserved fields, and payload limits.</li>
+          <li>32-bit compat ioctl is explicitly unsupported in the first release.</li>
+          <li>All length and offset calculations use overflow-safe helpers.</li>
+        </ul>
+
+        <h3>Data boundaries</h3>
+        <ul>
+          <li>Kernel code treats user-provided policy and context as untrusted input.</li>
+          <li>Process identity is validated with PID, PID namespace, and start time.</li>
+          <li>The agent socket uses <code>SO_PEERCRED</code> and cannot impersonate another process.</li>
+          <li>Path, argument, environment, DNS, and hash lengths have hard limits.</li>
+          <li>File content and full environment capture are disabled by default.</li>
+        </ul>
+
+        <h3>Threats and mitigations</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Threat</th>
+              <th>Mitigation</th>
+              <th>Residual risk</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Malformed ioctl input</td>
+              <td>Fixed UAPI, bounds checks, fuzzing, overflow-safe arithmetic</td>
+              <td>Requires KASAN and dedicated kernel testing.</td>
+            </tr>
+            <tr>
+              <td>PID reuse</td>
+              <td>PID plus start time and namespace</td>
+              <td>Start-time sources must remain consistent.</td>
+            </tr>
+            <tr>
+              <td>Path spoofing</td>
+              <td>d_path plus inode, device, mount ID, and file-system ID</td>
+              <td>Deleted files may expose altered paths.</td>
+            </tr>
+            <tr>
+              <td>Log injection</td>
+              <td>Strict JSON encoding and invalid UTF-8 handling</td>
+              <td>Raw path fields must be encoded carefully.</td>
+            </tr>
+            <tr>
+              <td>Event floods</td>
+              <td>Kernel masks, rate limits, dual rings, bounded queues</td>
+              <td>Low-priority events may still be lost.</td>
+            </tr>
+            <tr>
+              <td>Malicious agent context</td>
+              <td>Peer credentials and service-side /proc validation</td>
+              <td>Root processes remain highly privileged.</td>
+            </tr>
+            <tr>
+              <td>Unsigned module</td>
+              <td>Secure Boot, MOK, and release signing</td>
+              <td>Test configurations may disable verification.</td>
+            </tr>
+            <tr>
+              <td>Rule abuse</td>
+              <td>Restricted schema and no arbitrary scripts</td>
+              <td>Complex rules need additional isolation.</td>
+            </tr>
+          </tbody>
+        </table>
+      </section>
+
+      <section id="testing">
+        <h2>18. Testing and Acceptance</h2>
+
+        <h3>Test layers</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Layer</th>
+              <th>Coverage</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Kernel unit and KUnit</td>
+              <td>Ring framing, TLV encoding, bounds checks, filter trie, and context keys</td>
+            </tr>
+            <tr>
+              <td>Service unit</td>
+              <td>Record parser, normalization, rule compiler, caches, and JSON sink</td>
+            </tr>
+            <tr>
+              <td>Integration</td>
+              <td>Module, service, rules, and logs on a real Ubuntu VM</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Functional matrix</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Capability</th>
+              <th>Test</th>
+              <th>Acceptance</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Process</td>
+              <td>fork, clone, exec, exit, and PID reuse</td>
+              <td>Lineage and agent session are correct.</td>
+            </tr>
+            <tr>
+              <td>Thread</td>
+              <td>pthread create/join and multi-thread exit</td>
+              <td>Thread events and final process exit are correct.</td>
+            </tr>
+            <tr>
+              <td>File</td>
+              <td>open, read, write, rename, unlink, chmod, and mount</td>
+              <td>Path, inode, bytes, and result are correct.</td>
+            </tr>
+            <tr>
+              <td>Image</td>
+              <td>ELF, shared library, memfd, and mprotect</td>
+              <td>Execution, library, and executable-memory events correlate.</td>
+            </tr>
+            <tr>
+              <td>Network</td>
+              <td>TCP/UDP, IPv4/IPv6, nonblocking connect</td>
+              <td>Tuple, state, and process identity are correct.</td>
+            </tr>
+            <tr>
+              <td>Rules</td>
+              <td>Single-event, sequence, threshold, and hot reload</td>
+              <td>Invalid reload retains the previous rule set.</td>
+            </tr>
+            <tr>
+              <td>Logging</td>
+              <td>Invalid UTF-8, disk full, rotation, and compression</td>
+              <td>No crash and no silent data loss.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Stress and fuzzing</h3>
+        <ul>
+          <li>Fuzz ioctl length, offset, opcode, version, reserved fields, and flags.</li>
+          <li>Fuzz missing record fields, overlapping ranges, cyclic offsets, and oversized lengths.</li>
+          <li>Generate multi-core exec, open, write, and connect storms.</li>
+          <li>Saturate Kretprobe <code>maxactive</code> and event-slot pools.</li>
+          <li>Kill the reader and restart systemd 100 times.</li>
+          <li>Test module unload during active Workqueue and return-probe activity.</li>
+          <li>Run KASAN, KCSAN, kmemleak, and lockdep test kernels.</li>
+        </ul>
+
+        <h3>Performance metrics</h3>
+        <table>
+          <thead>
+            <tr>
+              <th>Metric</th>
+              <th>Method</th>
+              <th>Target</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Probe p50/p95/p99 latency</td>
+              <td>Kernel tracing and internal timing</td>
+              <td>Establish a baseline and enforce regression limits.</td>
+            </tr>
+            <tr>
+              <td>Event generation to read latency</td>
+              <td>Realtime and monotonic timestamp delta</td>
+              <td>No fixed sleep polling.</td>
+            </tr>
+            <tr>
+              <td>Ring utilization</td>
+              <td>Statistics deltas</td>
+              <td>Below 50 percent under normal load.</td>
+            </tr>
+            <tr>
+              <td>Drop and overwrite count</td>
+              <td>Ring counters</td>
+              <td>No silent loss; anomalies generate health events.</td>
+            </tr>
+            <tr>
+              <td>Service CPU and RSS</td>
+              <td>/proc and service metrics</td>
+              <td>Near-linear growth with event rate.</td>
+            </tr>
+            <tr>
+              <td>File I/O overhead</td>
+              <td>fio and build workloads</td>
+              <td>Define an SLO on the target hardware.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Minimum acceptance criteria</h3>
+        <ul>
+          <li>The module loads, runs, monitors, and unloads on Ubuntu 22.04.</li>
+          <li>Process, file, image, and network events complete the end-to-end path.</li>
+          <li>Probe registration failures are visible through health and CLI commands.</li>
+          <li>Malformed records, ioctls, and log input do not cause panic or hangs.</li>
+          <li>Event loss and sequence gaps are explained in logs.</li>
+          <li>A broken rule set does not stop event collection or logging.</li>
+          <li>Secure Boot signing and enrollment have a tested procedure.</li>
+        </ul>
+      </section>
+
+      <section id="roadmap">
+        <h2>19. Implementation Roadmap</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Phase</th>
+              <th>Deliverables</th>
+              <th>Exit criteria</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Phase 0: engineering baseline</td>
+              <td>Ubuntu VM, kernel matrix, UAPI layout, symbol probe tool, DKMS skeleton</td>
+              <td>Build and load a minimal signed test module.</td>
+            </tr>
+            <tr>
+              <td>Phase 1: communication loop</td>
+              <td>miscdevice, ioctl, read/poll, slot pool, rings, stats, parser</td>
+              <td>Generate and consume a synthetic event reliably.</td>
+            </tr>
+            <tr>
+              <td>Phase 2: core monitoring</td>
+              <td>Process, thread, exec, file metadata, TCP/UDP</td>
+              <td>Core events appear with correct process identity.</td>
+            </tr>
+            <tr>
+              <td>Phase 3: image and context</td>
+              <td>ELF, interpreter, mmap exec, memfd, process lineage, agent socket</td>
+              <td>Exec, image, and tool-call context correlate.</td>
+            </tr>
+            <tr>
+              <td>Phase 4: rules and logs</td>
+              <td>Fast filter, rule compiler, core rules, alerts, rotation</td>
+              <td>A real process chain produces a correlated alert.</td>
+            </tr>
+            <tr>
+              <td>Phase 5: hardening</td>
+              <td>KASAN/KCSAN, fuzzing, stress, packaging, secure boot</td>
+              <td>Acceptance suite passes on the target kernel matrix.</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>First MVP</h3>
+        <p>
+          On Ubuntu 22.04, load <code>agentlens.ko</code> and let <code>agentlensd</code>
+          obtain event ownership. Generate structured events for fork/exec, file write,
+          TCP connect, and executable mmap. Detect execution from a temporary directory,
+          write an alert, restart the service after SIGKILL, report a telemetry gap, and
+          unload the module safely.
+        </p>
+      </section>
+
+      <section id="risks">
+        <h2>20. Risks and Decisions</h2>
+        <table>
+          <thead>
+            <tr>
+              <th>Risk or decision</th>
+              <th>Impact</th>
+              <th>Mitigation</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Function signatures and symbols vary by kernel</td>
+              <td>Probe registration fails or arguments are misread</td>
+              <td>Compatibility layer, alternate symbols, per-probe health, kernel matrix</td>
+            </tr>
+            <tr>
+              <td>Path resolution in probe context</td>
+              <td>Latency, sleep, or deadlock</td>
+              <td>Acquire references and resolve paths in Workqueue</td>
+            </tr>
+            <tr>
+              <td>High file I/O event rate</td>
+              <td>Ring drops and log flooding</td>
+              <td>Sampling, aggregation, event masks, token buckets, normal ring</td>
+            </tr>
+            <tr>
+              <td>Kprobe is not a stable deny mechanism</td>
+              <td>Unreliable enforcement</td>
+              <td>Initial release is monitoring and alerting only</td>
+            </tr>
+            <tr>
+              <td>Secure Boot and kernel lockdown</td>
+              <td>Module or probes unavailable</td>
+              <td>MOK, signing, startup checks, explicit health errors</td>
+            </tr>
+            <tr>
+              <td>Arguments and environment contain secrets</td>
+              <td>Data exposure</td>
+              <td>Limits, redaction, no full environment capture by default</td>
+            </tr>
+            <tr>
+              <td>Excessive rule state</td>
+              <td>CPU and memory growth</td>
+              <td>Window limits, state limits, DFA compilation, rule quotas</td>
+            </tr>
+            <tr>
+              <td>Blocked log sink</td>
+              <td>Backpressure and memory growth</td>
+              <td>Bounded queues, low-priority drops, health reporting</td>
+            </tr>
+          </tbody>
+        </table>
+
+        <h3>Architecture decision records</h3>
+        <ol>
+          <li>ADR-001: Kprobe and Kretprobe are the only security event sources.</li>
+          <li>ADR-002: The kernel emits binary records, not JSON or formatted text.</li>
+          <li>ADR-003: The first release supports one exclusive event owner.</li>
+          <li>ADR-004: Path and user-argument processing is deferred to Workqueue.</li>
+          <li>ADR-005: The first release observes and alerts but does not deny syscalls.</li>
+          <li>ADR-006: Rules are split between a kernel fast filter and a user-space stateful engine.</li>
+          <li>ADR-007: Process identity uses namespace, PID, and start time.</li>
+        </ol>
+      </section>
+
+      <p class="back-to-top"><a href="#top">Back to top</a></p>
+    </main>
+
+    <footer>
+      AgentLensLinux Host Monitoring System Design. Version 1.0. December 14, 2026.
+    </footer>
+  </div>
+</body>
+</html>
