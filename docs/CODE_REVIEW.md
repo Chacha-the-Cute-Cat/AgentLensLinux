@@ -70,6 +70,8 @@
 - `cargo fmt --check`：通过。
 - `cargo clippy --all-targets -- -D warnings`：GNU 与 `x86_64-unknown-linux-musl` 目标均通过。
 - release 构建：GNU 与 musl 目标均成功；musl 生成静态 ELF。
+- 脱敏测试日志归档：`test-logs/2026-12-14/` 包含 53 个 gzip 压缩日志文件、1,553,533 行，
+  JSON 解析 0 错误、口令/令牌/私钥/API Key 扫描 0 命中；原始日志保留在 `/var/log/agentlens/`。
 
 ### 4.2 宿主机加载与核心功能
 

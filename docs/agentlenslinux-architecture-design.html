@@ -892,6 +892,7 @@ sudo depmod -a</code></pre>
           <li>Ring-full test with <code>ring_kib=64</code>: separate critical/normal drop counters and 84 <code>telemetry.gap</code> records; no backwards sequences.</li>
           <li>Stress burst: 55,881 events consumed in ~0.5 s, <code>dropped=0</code>, no JSON errors, no backwards sequences.</li>
           <li>Persistent logs verified at <code>/var/log/agentlens/</code> with mode <code>0600</code>, directory <code>0750</code>; live 64 MiB rotation/gzip JSONL backups verified; optional journald sink delivered JSON datagrams.</li>
+          <li>Sanitized, gzip-compressed verification snapshots are archived in <a href="../test-logs/2026-12-14/MANIFEST.md"><code>test-logs/2026-12-14/</code></a> (53 gzip files, 1,553,533 lines; raw logs remain in <code>/var/log/agentlens/</code>).</li>
         </ul>
         <h3>Not yet verified / known limits</h3>
         <ul>
@@ -947,6 +948,8 @@ sudo depmod -a</code></pre>
 |   |-- agentlens.modules-load.conf
 |   `-- agentlens.logrotate
 |-- scripts/sign-module.sh
+|-- test-logs/
+|   `-- 2026-12-14/                 # sanitized, gzip-compressed verification logs
 |-- docs/
 |   |-- IMPLEMENTATION.md
 |   |-- CODE_REVIEW.md

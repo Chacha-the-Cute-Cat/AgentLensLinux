@@ -245,6 +245,9 @@ sudo rmmod agentlens
   - Stress burst: 55,881 events consumed, `dropped=0`, no JSON errors or backwards sequences
   - Persistent logs verified at `/var/log/agentlens/` with `0600` files and `0750` directory; live 64 MiB rotation/gzip JSONL backups verified
   - Optional `--journald` sink verified with `journalctl -t agentlensd`
+  - Sanitized, gzip-compressed verification log snapshots archived under
+    `test-logs/2026-12-14/` (53 gzip files, 1,553,533 lines; see
+    `test-logs/2026-12-14/MANIFEST.md`). Raw logs remain under `/var/log/agentlens/`.
 
 ## 9. Known Limits
 

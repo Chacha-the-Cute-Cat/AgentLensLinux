@@ -884,6 +884,9 @@ so Secure Boot/MOK enrollment remains an environment-specific validation item.
   - Persistent logs verified under `/var/log/agentlens/` with mode `0600`, directory `0750`;
     live 64 MiB rotation and gzip JSONL backups verified, and rotation unit-tested
   - Optional `--journald` sink verified with `journalctl -t agentlensd`
+  - Sanitized, gzip-compressed verification log snapshots are archived in
+    `test-logs/2026-12-14/` (53 gzip files, 1,553,533 lines; see
+    `test-logs/2026-12-14/MANIFEST.md`). Raw logs remain under `/var/log/agentlens/`.
 
 ### Known limits / not yet verified
 
@@ -939,6 +942,8 @@ AgentLensLinux/
 |   |-- agentlens.modules-load.conf
 |   `-- agentlens.logrotate
 |-- scripts/sign-module.sh
+|-- test-logs/
+|   `-- 2026-12-14/                 # sanitized, gzip-compressed verification logs
 |-- docs/
 |   |-- IMPLEMENTATION.md
 |   |-- CODE_REVIEW.md
